@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>axess Search</title>
+  <link rel="stylesheet" href="search.css" />
+</head>
+<body>
+  <div class="launcher">
+    <div class="search-bar">
+      <span class="search-icon">⌘</span>
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search apps, Everything files, =math, >cmd, kill, ?web..."
+        autocomplete="off"
+        autofocus
+      />
+      <span class="es-badge" id="esBadge">Indexed</span>
+      <kbd class="kbd">ESC</kbd>
+    </div>
+    <div id="results" class="results hidden"></div>
+  </div>
+  <script src="search.js"></script>
+</body>
+</html>

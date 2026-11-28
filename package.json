@@ -1,0 +1,61 @@
+{
+  "name": "axess",
+  "version": "1.0.0",
+  "description": "Axess - Right-side Windows Dynamic Island unifying Flow.Launcher + Everything, WindyLand, and standalone phone companion",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/smoke.test.js",
+    "dist": "electron-builder --win"
+  },
+  "keywords": [
+    "dynamic-island",
+    "windows",
+    "launcher",
+    "everything",
+    "windyland",
+    "phone-bridge"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.axess.dynamicisland",
+    "productName": "Axess",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "include": "build/installer.nsh"
+    }
+  }
+}

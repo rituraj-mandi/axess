@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Axess · Phone Mirror</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: 'Figtree', 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .mirror-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      font-size: 12px;
+    }
+    .mirror-status {
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mirror-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .mirror-btn {
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mirror-btn:hover { background: #334155; }
+    .mirror-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    .hidden { display: none !important; }
+    #mirrorCanvas, #mirrorImg {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+      cursor: crosshair;
+      background: #020617;
+    }
+    .mirror-empty {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 13px;
+      max-width: 280px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header class="mirror-bar">
+    <span class="mirror-status" id="mirrorStatus">Starting mirror...</span>
+    <div class="mirror-actions">
+      <button class="mirror-btn" id="mirrorRetryBtn">Reconnect</button>
+      <button class="mirror-btn" id="mirrorCloseBtn">Close</button>
+    </div>
+  </header>
+  <main class="mirror-stage">
+    <div class="mirror-empty" id="mirrorEmpty">Starting phone screen mirror... Accept screen share on your phone if prompted.</div>
+    <canvas id="mirrorCanvas" class="hidden"></canvas>
+    <img id="mirrorImg" class="hidden" alt="Phone Screen" />
+  </main>
+  <script src="mirror.js"></script>
+</body>
+</html>
