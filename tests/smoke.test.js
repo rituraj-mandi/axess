@@ -7,6 +7,7 @@ const Store = require('../src/main/store');
 const SystemMonitor = require('../src/main/services/systemMonitor');
 const LauncherService = require('../src/main/services/launcherService');
 const AxessBridge = require('../src/main/services/axessBridge');
+const MediaService = require('../src/main/services/mediaService');
 
 async function run() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'axess-test-'));
@@ -39,6 +40,10 @@ async function run() {
     assert.strictEqual(webRes[0].kind, 'url');
     assert.strictEqual(webRes[0].url.includes('youtube.com'), true);
 
+    const gRes = await launcher.search('g Antigravity');
+    assert.strictEqual(gRes[0].kind, 'url');
+    assert.strictEqual(gRes[0].url, 'https://www.bing.com/search?q=Antigravity');
+
     const procRes = await launcher.search('kill node');
     assert(Array.isArray(procRes));
 
@@ -47,6 +52,31 @@ async function run() {
     const bState = bridge.getState();
     assert.strictEqual(bState.cliReady, true);
     assert.strictEqual(bState.connected, false);
+
+    // 5. MediaService local folder scanning + cover thumbnail + store musicDir default
+    assert.strictEqual(store.get('settings').musicDir, '');
+    const musicDir = path.join(tmpDir, 'music');
+    fs.mkdirSync(path.join(musicDir, 'album'), { recursive: true });
+    fs.writeFileSync(path.join(musicDir, '01 Intro.mp3'), '');
+    fs.writeFileSync(path.join(musicDir, 'album', '02 Track.flac'), '');
+    fs.writeFileSync(path.join(musicDir, 'album', 'cover.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
+    fs.writeFileSync(path.join(musicDir, 'notes.txt'), '');
+    const media = new MediaService();
+    const tracks = media.listLocalTracks(musicDir);
+    assert.strictEqual(tracks.length, 2);
+    assert.strictEqual(tracks[0].title, '01 Intro');
+    assert.strictEqual(tracks[0].thumbnail, null);
+    assert.strictEqual(tracks[1].title, '02 Track');
+    assert.strictEqual(tracks[1].thumbnail.startsWith('data:image/jpeg;base64,'), true);
+
+    assert(Array.isArray(launcher._getMountedDrives()));
+    launcher.apps.push({ id: 'app-calc-uwp', kind: 'app', title: 'Calculator', subtitle: 'App · Windows Application', appId: 'Microsoft.WindowsCalculator_8wekyb3d8bbwe!App' });
+    const appSearchRes = await launcher.search('app calc');
+    assert.strictEqual(appSearchRes[0].kind, 'app');
+    assert(appSearchRes.some((a) => a.title === 'Calculator' && a.appId));
+
+    const stagedPhoto = bridge.getStagedPhotoPath('/sdcard/DCIM/Camera/IMG_001.jpg', 'data:image/png;base64,iVBORw0KGgo=', 'IMG_001.jpg');
+    assert(stagedPhoto && fs.existsSync(stagedPhoto));
 
     console.log('ALL SMOKE TESTS PASSED');
   } finally {

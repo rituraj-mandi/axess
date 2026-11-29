@@ -3,16 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>axess</title>
+  <title></title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="app" class="app">
-    <!-- PANEL 1: CLOSED RIGHT-SIDE NOTCH (SYSTEM MONITOR) -->
-    <div id="notchSys" class="closed-notch" title="Hover or click > to open AXESS · Drop files to shelf · Drag ⋮ vertically">
+    <!-- PANEL 1: CLOSED RIGHT-SIDE NOTCH (ACTUAL HOME - CPU / RAM / NET, NO BUTTONS) -->
+    <div id="notchSys" class="closed-notch" title="Hover for Music Player">
       <div class="notch-top-row">
-        <span class="notch-drag-grip" id="notchGrip">⋮</span>
-        <span class="notch-x-logo" id="notchLogoBtn" title="Switch to Now Playing strip">✕</span>
+        <div class="notch-x-logo"><span class="ax-logo-glyph" aria-label="Axess"></span></div>
       </div>
 
       <div class="notch-stat">
@@ -29,45 +28,51 @@
 
       <div class="notch-net-capsule">
         <div class="net-row">
-          <span class="net-arrow">⬆</span>
+          <svg class="net-arrow-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6.5 6.5h-4v4.5h-5V9.5h-4L12 3zm-2.5 13h5v1.6h-5V16zm0 3h5v1.6h-5V19z" fill="currentColor"/></svg>
           <span class="net-val" id="notchNetUp">0 kbps</span>
         </div>
         <div class="net-row">
-          <span class="net-arrow">⬇</span>
+          <svg class="net-arrow-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5v1.6h-5V3zm0 3h5v1.6h-5V6zm0 3.5h5V14h4L12 20.5 5.5 14h4V9.5z" fill="currentColor"/></svg>
           <span class="net-val" id="notchNetDown">0 kbps</span>
         </div>
       </div>
     </div>
 
-    <!-- PANEL 2: CLOSED RIGHT-SIDE NOTCH (NOW PLAYING MINI-STRIP) -->
-    <div id="notchMedia" class="closed-media hidden" title="Now Playing · Click > to open AXESS">
-      <div class="media-strip-top">
-        <button class="strip-chev" id="stripExpandBtn" title="Open AXESS">›</button>
-        <button class="strip-swap" id="stripSwapSysBtn" title="Show System Monitor">📊</button>
+    <!-- PANEL 2: CLOSED RIGHT-SIDE NOTCH (HOVER MUSIC PLAYER MINI-STRIP) -->
+    <div id="notchMedia" class="closed-media hidden" title="Music Player · Click to open AXESS">
+      <div class="strip-timeline" id="stripTimeline" title="0:00 / 0:00">
+        <div class="strip-timeline-fill" id="stripTimelineFill"></div>
       </div>
-      <div class="strip-art" id="stripArt">🎵</div>
-      <div class="strip-vert-text">
-        <span class="strip-state" id="stripState">PLAYING</span>
-        <span class="strip-title" id="stripTitle">Nothing playing</span>
+      <div class="strip-art" id="stripArt">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+      <div class="strip-mid-row">
+        <div class="strip-vert-text">
+          <span class="strip-state" id="stripState">PAUSED</span>
+          <span class="strip-title" id="stripTitle">No track selected</span>
+        </div>
       </div>
       <div class="strip-controls">
-        <button class="strip-btn" id="stripPrev">⏮</button>
-        <button class="strip-btn play" id="stripPlay">▶</button>
-        <button class="strip-btn" id="stripNext">⏭</button>
+        <button class="strip-btn" id="stripPrev" title="Previous">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M11.5 12L19 7v10l-7.5-5zM4 12l7.5-5v10L4 12z"/></svg>
+        </button>
+        <button class="strip-btn play" id="stripPlay" title="Play / Pause">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5.5l11 6.5-11 6.5V5.5z"/></svg>
+        </button>
+        <button class="strip-btn" id="stripNext" title="Next">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12.5 12L5 17V7l7.5 5zM20 12l-7.5 5V7L20 12z"/></svg>
+        </button>
       </div>
     </div>
 
     <!-- PANEL 3: EXPANDED AXESS ISLAND (FOLDER TABS: to-do | shelf | clip) -->
     <div id="expandedAxess" class="expanded-axess hidden">
       <header class="axess-header">
-        <span class="axess-brand">AXESS</span>
+        <span class="axess-brand"><span class="ax-logo-glyph" aria-hidden="true"></span><span>AXESS</span></span>
         <div class="axess-header-icons">
-          <button class="ax-ico" id="openSearchBtn" title="Flow.Launcher + Everything (Alt+Space)"><svg class="ico" viewBox="0 0 24 24"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.34-4.34"/></svg></button>
-          <button class="ax-ico" id="openTimerTabBtn" title="Timer, Stopwatch & Pomodoro"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg></button>
+          <button class="ax-ico" id="pinBtn" title="Pin Open (keep open when clicking outside)"><svg class="ico" viewBox="0 0 24 24"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
           <button class="ax-ico" id="openSettingsTabBtn" title="Settings"><svg class="ico" viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM9.67 4.14a2.34 2.34 0 0 1 4.66 0 2.34 2.34 0 0 0 3.32 1.91 2.34 2.34 0 0 1 2.33 4.03 2.34 2.34 0 0 0 0 3.84 2.34 2.34 0 0 1-2.33 4.03 2.34 2.34 0 0 0-3.32 1.91 2.34 2.34 0 0 1-4.66 0 2.34 2.34 0 0 0-3.32-1.91 2.34 2.34 0 0 1-2.33-4.03 2.34 2.34 0 0 0 0-3.84 2.34 2.34 0 0 1 2.33-4.03 2.34 2.34 0 0 0 3.32-1.91z"/></svg></button>
-          <button class="ax-nectar-btn" id="openNectarBtn" title="Open Axess Phone"><svg class="ico" viewBox="0 0 24 24"><path d="M9.39 11.23C4.14 8.78 2.13 11.57 4.06 15.70C5.99 19.83 9.42 20.09 10.91 14.49M13.09 9.51C14.58 3.91 18.01 4.17 19.94 8.30C21.87 12.43 19.86 15.22 14.61 12.77"/></svg></button>
-          <button class="ax-ico" id="pinBtn" title="Pin Open"><svg class="ico" viewBox="0 0 24 24"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
-          <button class="ax-ico" id="collapseBtn" title="Collapse"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+          <button class="ax-nectar-btn" id="openNectarBtn" title="Open Axess Phone"><span class="z-logo-glyph" aria-label="Phone"></span></button>
         </div>
       </header>
 
@@ -83,12 +88,20 @@
         <!-- TO-DO -->
         <section class="ax-panel active" id="ax-todo">
           <div id="todoComposer" class="composer-box hidden">
-            <input type="text" id="todoText" placeholder="New task..." />
-            <div class="composer-row">
-              <input type="datetime-local" id="todoDue" />
-              <button class="mini-chip" data-quick-due="15">+15m</button>
-              <button class="mini-chip" data-quick-due="60">+1h</button>
-              <button class="mini-btn dark" id="addTodoBtn">Add</button>
+            <div class="composer-input-wrap">
+              <svg class="ico ico-sm composer-lead-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <input type="text" id="todoText" placeholder="What needs to be done?" />
+            </div>
+            <div class="composer-meta-row">
+              <label class="composer-time-pill" title="Reminder date & time">
+                <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <input type="datetime-local" id="todoDue" />
+              </label>
+              <div class="composer-chips">
+                <button class="mini-chip" type="button" data-quick-due="15">+15m</button>
+                <button class="mini-chip" type="button" data-quick-due="60">+1h</button>
+              </div>
+              <button class="mini-btn dark composer-add-btn" id="addTodoBtn" type="button">Add</button>
             </div>
           </div>
           <div class="ax-list" id="todoList"></div>
@@ -97,7 +110,9 @@
         <!-- FILE SHELF -->
         <section class="ax-panel" id="ax-shelf">
           <div class="ax-dropzone" id="shelfDropzone">
-            Drop files or folders here — drag items out to any app
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            <div>Drop files or folders here</div>
+            <div class="ax-row-sub">Drag saved items out to any app</div>
           </div>
           <div class="ax-list" id="shelfList"></div>
         </section>
@@ -159,10 +174,28 @@
 
         <!-- SETTINGS (accessible via ⚙ icon) -->
         <section class="ax-panel" id="ax-settings">
-          <label class="set-row"><span>Run on Windows Startup</span><input type="checkbox" id="setAutoStart" checked /></label>
-          <div class="set-col"><label>Everything CLI (es.exe) Path</label><input type="text" id="setEsPath" placeholder="C:\Program Files\Everything\es.exe" /></div>
-          <div class="set-col"><label>Web Search URL</label><input type="text" id="setWebUrl" placeholder="https://www.google.com/search?q=" /></div>
-          <button class="mini-btn dark" id="saveSettingsBtn" style="margin-top:8px">Save Settings</button>
+          <label class="set-row">
+            <span>Theme</span>
+            <select id="setAxTheme" class="ax-select">
+              <option value="glass">Light (Glass)</option>
+              <option value="graphite">Dark (Graphite)</option>
+            </select>
+          </label>
+          <label class="set-row">
+            <span>Search Engine</span>
+            <select id="setSearchEngine" class="ax-select">
+              <option value="bing">Bing</option>
+              <option value="google">Google</option>
+              <option value="duckduckgo">DuckDuckGo</option>
+            </select>
+          </label>
+          <div class="set-row">
+            <div class="set-row-info">
+              <div>Music Folder</div>
+              <div class="ax-row-sub" id="setMusicDirText">No folder selected (uses system media)</div>
+            </div>
+            <button class="mini-btn" id="chooseMusicDirBtn" type="button">Choose folder</button>
+          </div>
         </section>
 
         <!-- FLOATING + BUTTON -->
@@ -175,7 +208,7 @@
       <!-- 4A: WELCOME & PAIRING SCREEN (SHOWN WHEN NO DEVICE CONNECTED) -->
       <div id="nlPairingScreen" class="nl-welcome">
         <button class="nl-welcome-back" id="nectarPairBackBtn" title="Back to AXESS"><svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <div class="nl-logo-mark"><svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M9.39 11.23C4.14 8.78 2.13 11.57 4.06 15.70C5.99 19.83 9.42 20.09 10.91 14.49M13.09 9.51C14.58 3.91 18.01 4.17 19.94 8.30C21.87 12.43 19.86 15.22 14.61 12.77"/></svg></div>
+        <div class="nl-logo-mark"><span class="z-logo-glyph" style="width:24px;height:24px" aria-label="Phone"></span></div>
         <div>
           <div class="nl-welcome-h1">Welcome to Axess Phone</div>
           <div class="nl-welcome-sub">Your phone and this PC, together. Pair once and they find each other from then on.</div>
@@ -306,7 +339,7 @@
         <section class="nl-page" id="nl-photos">
           <div class="nl-card" style="flex:1;min-height:0">
             <div class="nl-card-head">
-              <span class="nl-title">Photos (Camera Roll)</span>
+              <span class="nl-title">Recent Photos</span>
               <button class="nl-pill" id="nlLoadPhotosBtn">↻ Refresh</button>
             </div>
             <div class="nl-photo-grid" id="nlPhotosList"><div class="nl-sub">Loading photos from phone...</div></div>
@@ -334,13 +367,9 @@
           <div class="nl-settings-shell">
             <aside class="nl-set-nav" id="nlSetNav">
               <button class="nl-set-item active" data-nlsec="appearance"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/></svg><span>Appearance</span></button>
-              <button class="nl-set-item" data-nlsec="general"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4"/></svg><span>General</span></button>
               <button class="nl-set-item" data-nlsec="devices"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M7.5 2h9A2.5 2.5 0 0 1 19 4.5v15a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 19.5v-15A2.5 2.5 0 0 1 7.5 2z"/></svg><span>Devices</span><span class="nl-badge" id="nlSetDevBadge">0</span></button>
-              <button class="nl-set-item" data-nlsec="camera"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg><span>Audio</span></button>
               <button class="nl-set-item" data-nlsec="files"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg><span>Files & Sync</span></button>
-              <button class="nl-set-item" data-nlsec="shortcuts"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg><span>Shortcuts & Rules</span></button>
-              <button class="nl-set-item" data-nlsec="storage"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Storage & Privacy</span></button>
-              <button class="nl-set-item" data-nlsec="connection"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/></svg><span>Connection & About</span></button>
+              <button class="nl-set-item" data-nlsec="connection"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/></svg><span>Connection</span></button>
             </aside>
 
             <div class="nl-set-body">
@@ -351,95 +380,39 @@
                 </div>
               </div>
 
-              <div class="nl-set-sec" id="nlsec-general">
-                <div class="nl-title">General</div>
-                <div class="nl-card">
-                  <div class="nl-toggle-row"><div><div>Language</div><div class="nl-sub">Axess follows Windows unless you pick one.</div></div><div class="nl-seg"><button class="nl-seg-btn active">System</button><button class="nl-seg-btn">English</button><button class="nl-seg-btn">More</button></div></div>
-                  <div class="nl-toggle-row"><div><div>Start with Windows</div><div class="nl-sub">Launch in the tray when you sign in.</div></div><label class="nl-switch"><input type="checkbox" id="nlGenStartup" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Stay in system tray</div><div class="nl-sub">Keep running when the window is closed.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Axess Island</div><div class="nl-sub">Right-screen pill for calls, transfers & media.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Battery alerts</div><div class="nl-sub">Notify when phone battery is low or full.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Full charge target</div><div class="nl-sub">Alert at 100%, or at 80% if battery protection is on.</div></div><div class="nl-seg"><button class="nl-seg-btn active">100%</button><button class="nl-seg-btn">80%</button></div></div>
-                  <div class="nl-toggle-row"><div><div>Sync clipboard to phone</div><div class="nl-sub">Share copied text and images with your phone.</div></div><label class="nl-switch"><input type="checkbox" id="nlSetClipSync" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Clipboard follows control</div><div class="nl-sub">Send clipboard when controlling phone.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Copy one-time codes</div><div class="nl-sub">Auto-copy verification codes from texts.</div></div><label class="nl-switch"><input type="checkbox"><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Copy received files</div><div class="nl-sub">Ready to Ctrl+V incoming files anywhere.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Suggest clipboard actions</div><div class="nl-sub">Open links, maps, numbers & emails from phone clips.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                </div>
-              </div>
-
               <div class="nl-set-sec" id="nlsec-devices">
-                <div class="nl-title">Devices</div>
+                <div class="nl-title">Paired Device</div>
                 <div class="nl-card">
-                  <div class="nl-sub" id="nlSetDeviceName">No paired device</div>
-                  <div class="nl-toggle-row"><span>Notifications</span><label class="nl-switch"><input type="checkbox" id="nlSetNotifSync" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><span>Remote phone controls</span><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                </div>
-              </div>
-
-              <div class="nl-set-sec" id="nlsec-camera">
-                <div class="nl-title">Audio</div>
-                <div class="nl-card">
-                  <div class="nl-toggle-row"><div><div>Stream PC audio to phone</div><div class="nl-sub">Listen to PC audio through your phone.</div></div><label class="nl-switch"><input type="checkbox"><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Pause media during calls</div><div class="nl-sub">Auto-pause PC media when phone rings.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Mute this PC while a phone watches</div><div class="nl-sub">With Play on phone, the phone still gets the sound.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Phone as microphone</div><div class="nl-sub">Use VB-CABLE to route phone mic into apps.</div></div><div class="nl-seg"><button class="nl-seg-btn">Output</button><button class="nl-seg-btn">Start</button></div></div>
-                </div>
-              </div>
-
-              <div class="nl-set-sec" id="nlsec-notifications">
-                <div class="nl-title">Notifications</div>
-                <div class="nl-card">
-                  <div class="nl-toggle-row"><div><div>Follow phone Do not disturb</div><div class="nl-sub">Mute pop-ups while phone is on DND.</div></div><label class="nl-switch"><input type="checkbox" id="nlFollowDnd"><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Forward PC notifications</div><div class="nl-sub">Send PC alerts to phone while away.</div></div><label class="nl-switch"><input type="checkbox" id="nlFwdPcNotif"><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Quiet hours</div><div class="nl-sub">Configure automatic DND schedule in Windows.</div></div><button class="nl-pill" id="nlQuietHoursBtn">Set a schedule</button></div>
+                  <div class="nl-toggle-row">
+                    <div>
+                      <div id="nlSetDeviceName">No paired device</div>
+                      <div class="nl-sub">Active companion bridge device</div>
+                    </div>
+                    <button class="nl-pill" id="nlDisconnectBtn">Disconnect / Pair</button>
+                  </div>
                 </div>
               </div>
 
               <div class="nl-set-sec" id="nlsec-files">
-                <div class="nl-title">Files & Sync</div>
+                <div class="nl-title">Files & Downloads</div>
                 <div class="nl-card">
-                  <div class="nl-toggle-row"><div><div>File Explorer Send to</div><div class="nl-sub">Send files from right-click menu.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Your PC in your pocket</div><div class="nl-sub">Share Downloads, Documents, Desktop & Pictures.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>LocalSend on local network</div><div class="nl-sub">Share with nearby LocalSend devices without pairing.</div></div><label class="nl-switch"><input type="checkbox"><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Open files shared from the phone</div><div class="nl-sub">Opens a shared photo or document as soon as it arrives.</div></div><label class="nl-switch"><input type="checkbox"><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Voice recordings</div><div class="nl-sub">Documents\Axess Recordings</div></div><div class="nl-seg"><button class="nl-seg-btn active">M4A</button><button class="nl-seg-btn">MP3</button><button class="nl-seg-btn">WAV</button><button class="nl-seg-btn">FLAC</button></div></div>
-                </div>
-                <div class="nl-card">
-                  <div class="nl-title">Photo backup</div>
-                  <div class="nl-sub">Copies new photos into Pictures\axess-PhoneBackup by year and month.</div>
-                </div>
-                <div class="nl-card">
-                  <div class="nl-toggle-row"><div><div>Synced folders</div><div class="nl-sub">One-way or two-way folder sync between phone and PC.</div></div><button class="nl-pill">Sync now</button></div>
-                </div>
-              </div>
-
-              <div class="nl-set-sec" id="nlsec-shortcuts">
-                <div class="nl-title">Shortcuts & Rules</div>
-                <div class="nl-card">
-                  <div class="nl-toggle-row"><span>Command Palette / Flow.Launcher</span><span class="nl-chip">Alt + Space</span></div>
-                </div>
-              </div>
-
-              <div class="nl-set-sec" id="nlsec-storage">
-                <div class="nl-title">Storage & Privacy</div>
-                <div class="nl-card">
-                  <div class="nl-toggle-row"><div><div>Clipboard history</div><div class="nl-sub">Keep recent clips locally.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Notification history</div><div class="nl-sub">Keep recent phone alerts for 24h.</div></div><label class="nl-switch"><input type="checkbox" checked><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Cross-device timeline</div><div class="nl-sub">Retention window</div></div><div class="nl-seg"><button class="nl-seg-btn">30d</button><button class="nl-seg-btn active">90d</button><button class="nl-seg-btn">1y</button><button class="nl-seg-btn">All</button></div></div>
-                  <div class="nl-toggle-row"><div><div>Auto-save received files</div><div class="nl-sub">Saved to Downloads\axess-received</div></div><label class="nl-switch"><input type="checkbox" id="nlSetAutoSave" checked><span class="nl-slider"></span></label></div>
+                  <div class="nl-toggle-row">
+                    <div style="min-width:0"><div>Downloaded files folder</div><div class="nl-sub" id="nlDownloadsPath" style="word-break:break-all">Downloads\axess-received</div></div>
+                    <button class="nl-pill" id="nlChooseDlDirBtn">Choose folder</button>
+                  </div>
+                  <div class="nl-toggle-row">
+                    <div><div>Received files location</div><div class="nl-sub" id="nlAutoSaveSub">Saved to Downloads\axess-received</div></div>
+                    <span class="nl-chip">Auto</span>
+                  </div>
                 </div>
               </div>
 
               <div class="nl-set-sec" id="nlsec-connection">
-                <div class="nl-title">Connection & About</div>
+                <div class="nl-title">Connection & Diagnostics</div>
                 <div class="nl-card">
                   <div class="nl-toggle-row"><div><div>Connection Doctor</div><div class="nl-sub">Diagnose bundled core, ADB, scrcpy & network.</div></div><button class="nl-pill" id="nlDoctorBtn">Check</button></div>
                   <div id="nlDoctorResults" class="nl-sub"></div>
-                  <div class="nl-toggle-row"><div><div>Connect over mobile data</div><div class="nl-sub">Stay connected over LTE/5G or relay when away from Wi-Fi.</div></div><label class="nl-switch"><input type="checkbox"><span class="nl-slider"></span></label></div>
-                  <div class="nl-toggle-row"><div><div>Local automation API</div><div class="nl-sub">Loopback API for scripts and tools.</div></div><span class="nl-chip">53320</span></div>
                   <div class="nl-sub" id="nlBridgeDetails">Checking...</div>
-                  <button class="nl-pill" id="nlDisconnectBtn" style="width:fit-content">Disconnect / Pair Another</button>
                 </div>
               </div>
             </div>

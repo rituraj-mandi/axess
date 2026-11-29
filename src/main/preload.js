@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('axess', {
   // Window & Island state
   setExpanded: (expanded, pin = false, mode = 'axess') => ipcRenderer.invoke('window:setExpanded', { expanded, pin, mode }),
+  setClosedView: (view) => ipcRenderer.invoke('window:setClosedView', view),
   moveDockY: (deltaY) => ipcRenderer.invoke('window:moveDockY', deltaY),
   getInitialState: () => ipcRenderer.invoke('app:getInitialState'),
   openSearchWindow: () => ipcRenderer.invoke('searchWindow:open'),
@@ -12,8 +13,10 @@ contextBridge.exposeInMainWorld('axess', {
   search: (query) => ipcRenderer.invoke('launcher:search', query),
   executeSearchItem: (item) => ipcRenderer.invoke('launcher:execute', item),
 
-  // Media (Now Playing)
+  // Media (Now Playing & Local Folder Player)
   mediaControl: (action) => ipcRenderer.invoke('media:control', action),
+  chooseMusicDir: () => ipcRenderer.invoke('music:chooseDir'),
+  listMusicTracks: (dir = '') => ipcRenderer.invoke('music:listTracks', dir),
 
   // Clipboard
   copyClipboardItem: (id) => ipcRenderer.invoke('clipboard:copy', id),
@@ -47,6 +50,9 @@ contextBridge.exposeInMainWorld('axess', {
   listPhoneContacts: (query = '') => ipcRenderer.invoke('phone:listContacts', query),
   listPhonePhotos: () => ipcRenderer.invoke('phone:listPhotos'),
   backupPhonePhoto: (remotePath) => ipcRenderer.invoke('phone:backupPhoto', remotePath),
+  preparePhonePhoto: (remotePath, thumb = '', name = '') => ipcRenderer.invoke('phone:preparePhoto', { remotePath, thumb, name }),
+  startDragPhonePhoto: (remotePath, thumb = '', name = '') => ipcRenderer.send('phone:dragPhoto', { remotePath, thumb, name }),
+  choosePhoneDownloadsDir: () => ipcRenderer.invoke('phone:chooseDownloadsDir'),
   listPhoneFiles: (remotePath = '') => ipcRenderer.invoke('phone:listFiles', remotePath),
   downloadPhoneFile: (remotePath) => ipcRenderer.invoke('phone:downloadFile', remotePath),
   uploadPhoneFile: (remoteDir = '') => ipcRenderer.invoke('phone:uploadFile', remoteDir),
@@ -102,5 +108,10 @@ contextBridge.exposeInMainWorld('axess', {
     const fn = (_, data) => cb(data);
     ipcRenderer.on('island:expandState', fn);
     return () => ipcRenderer.removeListener('island:expandState', fn);
+  },
+  onThemeChange: (cb) => {
+    const fn = (_, theme) => cb(theme);
+    ipcRenderer.on('settings:theme', fn);
+    return () => ipcRenderer.removeListener('settings:theme', fn);
   },
 });

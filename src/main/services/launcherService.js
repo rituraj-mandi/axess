@@ -49,18 +49,73 @@ class LauncherService {
     if (this._indexing) return;
     this._indexing = true;
     try {
-      this.apps = this._scanStartMenuApps();
+      const menuApps = this._scanStartMenuApps();
+      this.apps = menuApps;
       this.bookmarks = this._scanBrowserBookmarks();
       this.localFiles = this._scanUserFiles();
+      const startApps = await this._scanWindowsStartApps();
+      if (startApps.length) {
+        const seen = new Set(menuApps.map((a) => a.title.toLowerCase()));
+        const merged = [...menuApps];
+        for (const a of startApps) {
+          const key = a.title.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(a);
+          }
+        }
+        this.apps = merged;
+      }
     } finally {
       this._indexing = false;
     }
+  }
+
+  _scanWindowsStartApps() {
+    if (process.platform !== 'win32') return Promise.resolve([]);
+    const ps = [
+      "$items = @()",
+      "try { Get-StartApps | ForEach-Object { $items += @{ Name = $_.Name; AppID = $_.AppID; Path = '' } } } catch {}",
+      "foreach ($rk in @('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\*', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\*')) {",
+      "  try { Get-ItemProperty $rk -ErrorAction SilentlyContinue | ForEach-Object { $p = $_.'(default)'; if ($p -and (Test-Path $p)) { $n = [System.IO.Path]::GetFileNameWithoutExtension($_.PSChildName); $items += @{ Name = $n; AppID = ''; Path = $p } } } } catch {}",
+      "}",
+      "$items | ConvertTo-Json -Compress",
+    ].join('; ');
+    return new Promise((resolve) => {
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', ps],
+        { windowsHide: true, timeout: 6000, maxBuffer: 4 * 1024 * 1024 },
+        (err, stdout) => {
+          if (err || !stdout) return resolve([]);
+          try {
+            const raw = JSON.parse(stdout.trim());
+            const list = Array.isArray(raw) ? raw : [raw];
+            const out = list
+              .filter((a) => a && a.Name && (a.AppID || a.Path) && !/uninstall|readme|help/i.test(a.Name))
+              .map((a, idx) => ({
+                id: `uwp-${idx}-${String(a.Name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                kind: 'app',
+                title: String(a.Name).trim(),
+                subtitle: a.Path ? `App · ${a.Path}` : 'App · Windows Application',
+                appId: a.AppID ? String(a.AppID).trim() : '',
+                path: a.Path ? String(a.Path).trim() : '',
+              }));
+            resolve(out);
+          } catch {
+            resolve([]);
+          }
+        }
+      );
+    });
   }
 
   _scanStartMenuApps() {
     const dirs = [
       path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
       path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+      path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop'),
+      path.join(process.env.LOCALAPPDATA || '', 'Programs'),
       path.join(os.homedir(), 'Desktop'),
     ];
     const results = [];
@@ -139,9 +194,23 @@ class LauncherService {
     return results.slice(0, 600);
   }
 
+  _getMountedDrives() {
+    if (process.platform !== 'win32') return [];
+    const drives = [];
+    for (let code = 67; code <= 90; code++) { // C: through Z:
+      const root = `${String.fromCharCode(code)}:\\`;
+      try {
+        if (fs.existsSync(root)) drives.push(root);
+      } catch {
+        // Skip inaccessible drive letters
+      }
+    }
+    return drives;
+  }
+
   _scanUserFiles() {
     const home = os.homedir();
-    const roots = [
+    const userRoots = [
       path.join(home, 'Desktop'),
       path.join(home, 'Documents'),
       path.join(home, 'Downloads'),
@@ -149,11 +218,27 @@ class LauncherService {
       path.join(home, 'Music'),
       path.join(home, 'Videos'),
     ];
+    const extraDrives = this._getMountedDrives().filter((d) => !d.toUpperCase().startsWith('C:'));
     const results = [];
-    const skip = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__']);
+    const seen = new Set();
+    const skip = new Set([
+      'node_modules',
+      '.git',
+      'dist',
+      'build',
+      'target',
+      '__pycache__',
+      '$RECYCLE.BIN',
+      'System Volume Information',
+      'Recovery',
+      'Windows',
+      'ProgramData',
+      'Program Files',
+      'Program Files (x86)',
+    ]);
 
-    const walk = (dir, depth) => {
-      if (depth > 3 || results.length >= 2500 || !fs.existsSync(dir)) return;
+    const walk = (dir, depth, maxDepth) => {
+      if (depth > maxDepth || results.length >= 6000 || !fs.existsSync(dir)) return;
       let entries;
       try {
         entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -161,8 +246,10 @@ class LauncherService {
         return;
       }
       for (const ent of entries) {
-        if (ent.name.startsWith('.')) continue;
+        if (ent.name.startsWith('.') || ent.name.startsWith('$')) continue;
         const full = path.join(dir, ent.name);
+        if (seen.has(full)) continue;
+        seen.add(full);
         if (ent.isDirectory()) {
           if (!skip.has(ent.name)) {
             results.push({
@@ -172,7 +259,7 @@ class LauncherService {
               subtitle: `Folder · ${full}`,
               path: full,
             });
-            walk(full, depth + 1);
+            walk(full, depth + 1, maxDepth);
           }
         } else {
           results.push({
@@ -183,11 +270,12 @@ class LauncherService {
             path: full,
           });
         }
-        if (results.length >= 2500) break;
+        if (results.length >= 6000) break;
       }
     };
 
-    for (const r of roots) walk(r, 0);
+    for (const r of userRoots) walk(r, 0, 3);
+    for (const d of extraDrives) walk(d, 0, 2);
     return results;
   }
 
@@ -314,12 +402,14 @@ class LauncherService {
         },
       ];
     }
-    if (/^(\?|g|yt|gh)\s+(.+)$/i.test(q)) {
-      const [, prefix, term] = q.match(/^(\?|g|yt|gh)\s+(.+)$/i);
+    const baseSearchUrl = this.store?.get('settings')?.webSearchUrl || 'https://www.bing.com/search?q=';
+    if (/^(\?|g|b|yt|gh)\s+(.+)$/i.test(q)) {
+      const [, prefix, term] = q.match(/^(\?|g|b|yt|gh)\s+(.+)$/i);
       const p = prefix.toLowerCase();
       const urls = {
-        '?': `https://www.google.com/search?q=${encodeURIComponent(term)}`,
-        g: `https://www.google.com/search?q=${encodeURIComponent(term)}`,
+        '?': `${baseSearchUrl}${encodeURIComponent(term)}`,
+        g: `${baseSearchUrl}${encodeURIComponent(term)}`,
+        b: `https://www.bing.com/search?q=${encodeURIComponent(term)}`,
         yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(term)}`,
         gh: `https://github.com/search?q=${encodeURIComponent(term)}`,
       };
@@ -350,11 +440,20 @@ class LauncherService {
 
     const ql = q.toLowerCase();
 
+    // Explicit app search (`app`, `apps`, or `app <name>`)
+    if (/^apps?(?:\s+(.*))?$/i.test(q)) {
+      const appQuery = (q.match(/^apps?(?:\s+(.*))?$/i)[1] || '').trim().toLowerCase();
+      return this.apps
+        .filter((a) => !appQuery || a.title.toLowerCase().includes(appQuery))
+        .sort((a, b) => Number(b.title.toLowerCase().startsWith(appQuery)) - Number(a.title.toLowerCase().startsWith(appQuery)))
+        .slice(0, 14);
+    }
+
     // 5. Apps
     const appMatches = this.apps
       .filter((a) => a.title.toLowerCase().includes(ql))
       .sort((a, b) => Number(b.title.toLowerCase().startsWith(ql)) - Number(a.title.toLowerCase().startsWith(ql)))
-      .slice(0, 6);
+      .slice(0, 8);
     results.push(...appMatches);
 
     // 6. System commands
@@ -388,7 +487,7 @@ class LauncherService {
       kind: 'url',
       title: `Search Web for "${q}"`,
       subtitle: 'Web Search · Open in default browser',
-      url: `${this.store.get('settings').webSearchUrl}${encodeURIComponent(q)}`,
+      url: `${baseSearchUrl}${encodeURIComponent(q)}`,
     });
 
     return results.slice(0, 18);
@@ -404,6 +503,12 @@ class LauncherService {
         shell.openExternal(item.url);
         return { ok: true };
       case 'app':
+        if (item.appId) {
+          spawn('explorer.exe', [`shell:AppsFolder\\${item.appId}`], { windowsHide: true, detached: true, stdio: 'ignore' }).unref();
+        } else if (item.path) {
+          shell.openPath(item.path);
+        }
+        return { ok: true };
       case 'file':
       case 'folder':
         shell.openPath(item.path);

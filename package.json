@@ -6,7 +6,10 @@
   "scripts": {
     "start": "electron .",
     "test": "node tests/smoke.test.js",
-    "dist": "electron-builder --win"
+    "dist": "electron-builder --win --x64 --ia32 --arm64",
+    "dist:x64": "electron-builder --win --x64",
+    "dist:x32": "electron-builder --win --ia32",
+    "dist:arm": "electron-builder --win --arm64"
   },
   "keywords": [
     "dynamic-island",
@@ -44,10 +47,20 @@
       }
     ],
     "win": {
-      "target": "nsis",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32",
+            "arm64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico"
     },
     "nsis": {
+      "artifactName": "${productName} Setup ${version}-${arch}.${ext}",
       "oneClick": false,
       "perMachine": true,
       "allowElevation": true,

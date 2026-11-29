@@ -41,78 +41,135 @@ function playChime() {
 
 // ---------------- 4-PANEL STATE MACHINE ----------------
 let collapseTimer = null;
-let dragStartY = null;
+let notchHoverOutTimer = null;
 
 function requestExpand(expanded, pin = state.pinned, mode = state.mode) {
   clearTimeout(collapseTimer);
+  clearTimeout(notchHoverOutTimer);
   window.axess.setExpanded(expanded, pin, mode);
 }
 
+function applyAxTheme(theme) {
+  const normalized = theme === 'glass' ? 'glass' : 'graphite';
+  const appEl = $('app');
+  if (appEl) {
+    appEl.classList.remove('theme-ax-glass', 'theme-ax-graphite');
+    appEl.classList.add(`theme-ax-${normalized}`);
+  }
+  const sel = $('setAxTheme');
+  if (sel) sel.value = normalized;
+  const nlEl = $('expandedNectar');
+  if (nlEl) {
+    nlEl.classList.remove('theme-glass', 'theme-graphite');
+    nlEl.classList.add(`theme-${normalized}`);
+  }
+  const nlSel = $('nlThemeSelect');
+  if (nlSel) nlSel.value = normalized;
+}
+
+function triggerAnim(el, cls) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+let lastVisKey = '';
 function syncNotchVisibility() {
+  const visKey = state.expanded ? `expanded:${state.mode}` : `closed:${state.notchView}`;
   if (state.expanded) {
     $('notchSys').classList.add('hidden');
     $('notchMedia').classList.add('hidden');
     $('expandedAxess').classList.toggle('hidden', state.mode !== 'axess');
     $('expandedNectar').classList.toggle('hidden', state.mode !== 'phone');
+    if (visKey !== lastVisKey) {
+      triggerAnim(state.mode === 'phone' ? $('expandedNectar') : $('expandedAxess'), 'panel-enter');
+    }
   } else {
     $('expandedAxess').classList.add('hidden');
     $('expandedNectar').classList.add('hidden');
     $('notchSys').classList.toggle('hidden', state.notchView !== 'sys');
     $('notchMedia').classList.toggle('hidden', state.notchView !== 'media');
+    if (visKey !== lastVisKey && lastVisKey.startsWith('closed:')) {
+      triggerAnim(state.notchView === 'media' ? $('notchMedia') : $('notchSys'), 'notch-swap-in');
+    }
   }
+  lastVisKey = visKey;
 }
 
-$('notchLogoBtn').addEventListener('click', (e) => {
+$('notchSys').addEventListener('mouseenter', () => {
+  if (state.expanded) return;
+  clearTimeout(notchHoverOutTimer);
+  if (state.notchView !== 'media') {
+    state.notchView = 'media';
+    syncNotchVisibility();
+    window.axess.setClosedView('media');
+  }
+});
+
+$('notchMedia').addEventListener('mouseenter', () => {
+  clearTimeout(notchHoverOutTimer);
+});
+
+$('notchMedia').addEventListener('mouseleave', () => {
+  if (state.expanded) return;
+  clearTimeout(notchHoverOutTimer);
+  notchHoverOutTimer = setTimeout(() => {
+    if (!state.expanded && state.notchView !== 'sys') {
+      state.notchView = 'sys';
+      syncNotchVisibility();
+      window.axess.setClosedView('sys');
+    }
+  }, 160);
+});
+
+$('notchMedia').addEventListener('click', (e) => {
+  if (e.target.closest('.strip-timeline, .strip-controls')) return;
   e.stopPropagation();
-  state.notchView = 'media';
+  if (!['todo', 'shelf', 'clip'].includes(state.activeTab)) {
+    switchAxTab('todo');
+  }
+  state.expanded = true;
+  state.mode = 'axess';
   syncNotchVisibility();
+  requestExpand(true, state.pinned, 'axess');
 });
 
-$('stripSwapSysBtn').addEventListener('click', (e) => {
+$('pinBtn').addEventListener('click', (e) => {
   e.stopPropagation();
-  state.notchView = 'sys';
-  syncNotchVisibility();
-});
-
-$('notchSys').addEventListener('click', () => requestExpand(true, true, 'axess'));
-$('stripExpandBtn').addEventListener('click', () => requestExpand(true, true, 'axess'));
-
-$('expandedAxess').addEventListener('mouseleave', () => {
-  if (!state.pinned) collapseTimer = setTimeout(() => requestExpand(false, false), 350);
-});
-$('expandedAxess').addEventListener('mouseenter', () => clearTimeout(collapseTimer));
-$('expandedNectar').addEventListener('mouseenter', () => clearTimeout(collapseTimer));
-
-$('collapseBtn').addEventListener('click', () => requestExpand(false, false));
-$('pinBtn').addEventListener('click', () => {
   state.pinned = !state.pinned;
   $('pinBtn').classList.toggle('active', state.pinned);
   requestExpand(true, state.pinned, state.mode);
 });
 
-$('openNectarBtn').addEventListener('click', () => requestExpand(true, true, 'phone'));
-$('nectarBackBtn').addEventListener('click', () => requestExpand(true, state.pinned, 'axess'));
-$('nectarPairBackBtn').addEventListener('click', () => requestExpand(true, state.pinned, 'axess'));
-$('openSearchBtn').addEventListener('click', () => window.axess.openSearchWindow());
-
-$('notchGrip').addEventListener('mousedown', (e) => {
+$('openNectarBtn').addEventListener('click', (e) => {
   e.stopPropagation();
-  dragStartY = e.screenY;
+  state.expanded = true;
+  state.mode = 'phone';
+  syncNotchVisibility();
+  requestExpand(true, state.pinned, 'phone');
 });
-window.addEventListener('mousemove', (e) => {
-  if (dragStartY !== null) {
-    const dy = e.screenY - dragStartY;
-    dragStartY = e.screenY;
-    if (Math.abs(dy) > 0) window.axess.moveDockY(dy);
-  }
+$('nectarBackBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  state.expanded = true;
+  state.mode = 'axess';
+  syncNotchVisibility();
+  requestExpand(true, state.pinned, 'axess');
 });
-window.addEventListener('mouseup', () => { dragStartY = null; });
+$('nectarPairBackBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  state.expanded = true;
+  state.mode = 'axess';
+  syncNotchVisibility();
+  requestExpand(true, state.pinned, 'axess');
+});
 
 window.axess.onExpandState(({ expanded, pinned, mode }) => {
   state.expanded = expanded;
-  state.pinned = pinned;
+  state.pinned = !!pinned;
+  $('pinBtn').classList.toggle('active', state.pinned);
   if (mode) state.mode = mode;
-  $('pinBtn').classList.toggle('active', pinned);
+  if (!expanded) state.notchView = 'sys';
   syncNotchVisibility();
 });
 
@@ -121,21 +178,19 @@ function switchAxTab(tab) {
   state.activeTab = tab;
   document.querySelectorAll('#folderTabs .ftab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.ax-panel').forEach((p) => p.classList.toggle('active', p.id === `ax-${tab}`));
+  $('fabPlusBtn').classList.toggle('hidden', tab !== 'todo');
 }
 
 $('folderTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('.ftab');
   if (btn) switchAxTab(btn.dataset.tab);
 });
-$('openTimerTabBtn').addEventListener('click', () => switchAxTab('timer'));
 $('openSettingsTabBtn').addEventListener('click', () => switchAxTab('settings'));
 
 $('fabPlusBtn').addEventListener('click', () => {
   if (state.activeTab === 'todo') {
     $('todoComposer').classList.toggle('hidden');
     $('todoText').focus();
-  } else {
-    window.axess.openSearchWindow();
   }
 });
 
@@ -154,17 +209,161 @@ function renderSystem(sys) {
   $('notchNetDown').textContent = fmtKbps(sys.netDownKbps);
 }
 
-function renderMedia(m) {
-  if (!m) return;
-  $('stripState').textContent = m.playing ? 'PLAYING' : 'PAUSED';
-  $('stripTitle').textContent = m.active && m.title ? m.title : 'Nothing playing';
-  $('stripPlay').textContent = m.playing ? '⏸' : '▶';
-  $('stripArt').innerHTML = m.thumbnail ? `<img src="${m.thumbnail}" alt="" />` : '🎵';
+const PLAY_ICON_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5.5l11 6.5-11 6.5V5.5z"/></svg>';
+const PAUSE_ICON_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+const MUSIC_NOTE_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+
+const localPlayer = {
+  audio: new Audio(),
+  tracks: [],
+  index: 0,
+  playing: false,
+  loadedUrl: '',
+  latestSystemMedia: null,
+};
+
+function renderTimeline(posSec, durSec) {
+  const pos = Number.isFinite(posSec) && posSec > 0 ? posSec : 0;
+  const dur = Number.isFinite(durSec) && durSec > 0 ? durSec : 0;
+  const pct = dur > 0 ? Math.max(0, Math.min(100, (pos / dur) * 100)) : 0;
+  const fillEl = $('stripTimelineFill');
+  const railEl = $('stripTimeline');
+  if (fillEl) fillEl.style.height = `${pct.toFixed(1)}%`;
+  if (railEl) railEl.title = `${fmtMMSS(pos)} / ${fmtMMSS(dur)}`;
 }
 
-$('stripPrev').addEventListener('click', (e) => { e.stopPropagation(); window.axess.mediaControl('prev'); });
-$('stripPlay').addEventListener('click', (e) => { e.stopPropagation(); window.axess.mediaControl('playpause'); });
-$('stripNext').addEventListener('click', (e) => { e.stopPropagation(); window.axess.mediaControl('next'); });
+function renderMediaView() {
+  if (localPlayer.tracks.length > 0) {
+    const track = localPlayer.tracks[localPlayer.index] || localPlayer.tracks[0];
+    $('stripState').textContent = localPlayer.playing ? 'PLAYING' : 'PAUSED';
+    $('stripTitle').textContent = track.title;
+    $('stripPlay').innerHTML = localPlayer.playing ? PAUSE_ICON_SVG : PLAY_ICON_SVG;
+    $('stripArt').innerHTML = track.thumbnail ? `<img src="${track.thumbnail}" alt="" />` : MUSIC_NOTE_SVG;
+    renderTimeline(localPlayer.audio.currentTime || 0, localPlayer.audio.duration || 0);
+    return;
+  }
+  const m = localPlayer.latestSystemMedia;
+  $('stripState').textContent = m && m.playing ? 'PLAYING' : 'PAUSED';
+  $('stripTitle').textContent = m && m.active && m.title ? m.title : (state.settings.musicDir ? 'No audio files in folder' : 'No music folder set');
+  $('stripPlay').innerHTML = m && m.playing ? PAUSE_ICON_SVG : PLAY_ICON_SVG;
+  $('stripArt').innerHTML = m && m.thumbnail ? `<img src="${m.thumbnail}" alt="" />` : MUSIC_NOTE_SVG;
+  renderTimeline(m?.positionSec || 0, m?.durationSec || 0);
+}
+
+function setLocalTracks(tracks, stopCurrent = false) {
+  localPlayer.tracks = Array.isArray(tracks) ? tracks : [];
+  if (stopCurrent || localPlayer.index >= localPlayer.tracks.length) {
+    localPlayer.index = 0;
+  }
+  if (stopCurrent || !localPlayer.tracks.length) {
+    localPlayer.audio.pause();
+    localPlayer.audio.removeAttribute('src');
+    localPlayer.loadedUrl = '';
+    localPlayer.playing = false;
+  }
+  renderMediaView();
+}
+
+async function playLocalAt(idx, autoplay = true) {
+  if (!localPlayer.tracks.length) return;
+  localPlayer.index = ((idx % localPlayer.tracks.length) + localPlayer.tracks.length) % localPlayer.tracks.length;
+  const track = localPlayer.tracks[localPlayer.index];
+  if (localPlayer.loadedUrl !== track.url) {
+    localPlayer.audio.src = track.url;
+    localPlayer.loadedUrl = track.url;
+  }
+  if (autoplay) {
+    try {
+      await localPlayer.audio.play();
+      localPlayer.playing = true;
+    } catch {
+      localPlayer.playing = false;
+    }
+  } else {
+    localPlayer.audio.pause();
+    localPlayer.playing = false;
+  }
+  renderMediaView();
+}
+
+localPlayer.audio.addEventListener('ended', () => {
+  if (localPlayer.tracks.length) playLocalAt(localPlayer.index + 1, true);
+});
+localPlayer.audio.addEventListener('play', () => { localPlayer.playing = true; renderMediaView(); });
+localPlayer.audio.addEventListener('pause', () => { localPlayer.playing = false; renderMediaView(); });
+localPlayer.audio.addEventListener('timeupdate', () => {
+  if (localPlayer.tracks.length) renderTimeline(localPlayer.audio.currentTime || 0, localPlayer.audio.duration || 0);
+});
+localPlayer.audio.addEventListener('loadedmetadata', () => {
+  if (localPlayer.tracks.length) renderTimeline(localPlayer.audio.currentTime || 0, localPlayer.audio.duration || 0);
+});
+
+function seekFromTimelineEvent(e) {
+  if (!localPlayer.tracks.length || !Number.isFinite(localPlayer.audio.duration) || localPlayer.audio.duration <= 0) return;
+  const rect = $('stripTimeline').getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+  localPlayer.audio.currentTime = ratio * localPlayer.audio.duration;
+  renderTimeline(localPlayer.audio.currentTime, localPlayer.audio.duration);
+}
+
+let scrubbingTimeline = false;
+$('stripTimeline').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  scrubbingTimeline = true;
+  $('stripTimeline').setPointerCapture(e.pointerId);
+  seekFromTimelineEvent(e);
+});
+$('stripTimeline').addEventListener('pointermove', (e) => {
+  if (!scrubbingTimeline) return;
+  e.stopPropagation();
+  seekFromTimelineEvent(e);
+});
+$('stripTimeline').addEventListener('pointerup', (e) => {
+  if (!scrubbingTimeline) return;
+  e.stopPropagation();
+  scrubbingTimeline = false;
+  if ($('stripTimeline').hasPointerCapture(e.pointerId)) {
+    $('stripTimeline').releasePointerCapture(e.pointerId);
+  }
+});
+$('stripTimeline').addEventListener('click', (e) => {
+  e.stopPropagation();
+  seekFromTimelineEvent(e);
+});
+
+function renderMedia(m) {
+  localPlayer.latestSystemMedia = m || null;
+  renderMediaView();
+}
+
+$('stripPrev').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (localPlayer.tracks.length) {
+    playLocalAt(localPlayer.index - 1, true);
+  } else {
+    window.axess.mediaControl('prev');
+  }
+});
+$('stripPlay').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (localPlayer.tracks.length) {
+    if (localPlayer.playing) {
+      localPlayer.audio.pause();
+    } else {
+      playLocalAt(localPlayer.index, true);
+    }
+  } else {
+    window.axess.mediaControl('playpause');
+  }
+});
+$('stripNext').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (localPlayer.tracks.length) {
+    playLocalAt(localPlayer.index + 1, true);
+  } else {
+    window.axess.mediaControl('next');
+  }
+});
 
 // ---------------- TO-DO ----------------
 function renderTodos() {
@@ -201,6 +400,9 @@ $('addTodoBtn').addEventListener('click', async () => {
   $('todoComposer').classList.add('hidden');
   await window.axess.saveTodos(state.todos);
   renderTodos();
+});
+$('todoText').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('addTodoBtn').click();
 });
 
 $('todoList').addEventListener('click', async (e) => {
@@ -271,31 +473,52 @@ $('shelfList').addEventListener('click', async (e) => {
 });
 
 // ---------------- CLIPBOARD ----------------
+const CLIP_IMAGE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+const CLIP_FILES_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+
+function clipTypeIcon(type) {
+  if (type === 'image') return `<span class="clip-kind-ico image" title="Image">${CLIP_IMAGE_SVG}</span>`;
+  if (type === 'files') return `<span class="clip-kind-ico files" title="Files">${CLIP_FILES_SVG}</span>`;
+  return '<span class="clip-kind-ico text" title="Text">Tt</span>';
+}
+
 function renderClipboard() {
   const q = ($('clipFilter').value || '').toLowerCase();
   const items = state.clipboard.filter((c) => !q || (c.preview || '').toLowerCase().includes(q));
   $('clipList').innerHTML = items.length
     ? items.map((c) => `
-      <div class="ax-row ${c.pinned ? 'pinned' : ''}">
-        ${c.type === 'image' && c.imageDataUrl ? `<img class="ax-thumb" src="${c.imageDataUrl}" />` : `<span>${c.type === 'files' ? '📁' : '📋'}</span>`}
+      <div class="ax-row">
+        ${clipTypeIcon(c.type)}
+        ${c.type === 'image' && c.imageDataUrl ? `<img class="ax-thumb" src="${c.imageDataUrl}" alt="Clipboard image" />` : ''}
         <div class="ax-row-main" data-clip-copy="${c.id}">
           <div class="ax-row-title">${escapeHtml(c.preview || '')}</div>
           <div class="ax-row-sub">${c.type}</div>
         </div>
-        <button class="mini-btn" data-clip-pin="${c.id}">${c.pinned ? '📌' : 'Pin'}</button>
-        <button class="mini-btn" data-clip-del="${c.id}">✕</button>
+        <button class="mini-btn" data-clip-copy="${c.id}" title="Copy to clipboard">Copy</button>
+        <button class="mini-btn" data-clip-del="${c.id}" title="Delete">✕</button>
       </div>`).join('')
     : `<div class="ax-row-sub" style="text-align:center;padding:12px">No clipboard entries</div>`;
 }
 $('clipFilter').addEventListener('input', renderClipboard);
 $('clearClipBtn').addEventListener('click', async () => { state.clipboard = await window.axess.clearUnpinnedClipboard(); renderClipboard(); });
 $('clipList').addEventListener('click', async (e) => {
-  const copy = e.target.closest('[data-clip-copy]');
-  const pin = e.target.closest('[data-clip-pin]');
   const del = e.target.closest('[data-clip-del]');
-  if (copy) await window.axess.copyClipboardItem(copy.dataset.clipCopy);
-  else if (pin) { state.clipboard = await window.axess.togglePinClipboard(pin.dataset.clipPin); renderClipboard(); }
-  else if (del) { state.clipboard = await window.axess.removeClipboardItem(del.dataset.clipDel); renderClipboard(); }
+  if (del) {
+    state.clipboard = await window.axess.removeClipboardItem(del.dataset.clipDel);
+    renderClipboard();
+    return;
+  }
+  const copy = e.target.closest('[data-clip-copy]');
+  if (copy) {
+    const ok = await window.axess.copyClipboardItem(copy.dataset.clipCopy);
+    if (ok) {
+      const btn = copy.matches('button') ? copy : copy.parentElement?.querySelector('button[data-clip-copy]');
+      if (btn) {
+        btn.textContent = 'Copied';
+        setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy'; }, 900);
+      }
+    }
+  }
 });
 
 // ---------------- TIMER / STOPWATCH / POMODORO ----------------
@@ -429,6 +652,9 @@ async function renderPhonePanel(nl) {
   $('nlSpeaker').checked = !!nl.speakerOn;
   $('nlSetDevBadge').textContent = String(nl.pairedDevices?.length || nl.adbDevices?.length || 0);
   $('nlSetDeviceName').textContent = devName;
+  const dlPath = nl.downloadsDir || 'Downloads\\axess-received';
+  if ($('nlDownloadsPath')) $('nlDownloadsPath').textContent = dlPath;
+  if ($('nlAutoSaveSub')) $('nlAutoSaveSub').textContent = `Saved to ${dlPath}`;
   $('nlBridgeDetails').textContent = `Axess Core: ${nl.cliReady ? 'Bundled (iroh QUIC)' : 'Missing'} · Paired: ${nl.pairedDevices?.length || 0} · ADB: ${nl.adbDevices?.length || 0}`;
 
   if (Array.isArray(nl.calls) && nl.calls.length && !callHistoryCache.length) {
@@ -443,10 +669,17 @@ $('nlRefreshQrBtn').addEventListener('click', async () => {
   renderPhonePanel(await window.axess.refreshPairQr());
 });
 
-$('nlThemeSelect').addEventListener('change', (e) => {
-  const el = $('expandedNectar');
-  el.classList.remove('theme-glass', 'theme-graphite');
-  if (e.target.value === 'graphite') el.classList.add('theme-graphite');
+$('nlThemeSelect').addEventListener('change', async (e) => {
+  const chosen = e.target.value === 'glass' ? 'glass' : 'graphite';
+  applyAxTheme(chosen);
+  state.settings = await window.axess.updateSettings({ axTheme: chosen });
+});
+$('nlChooseDlDirBtn').addEventListener('click', async () => {
+  const res = await window.axess.choosePhoneDownloadsDir();
+  if (res && res.ok) {
+    if (res.state) renderPhonePanel(res.state);
+    window.axess.notify('Download Folder', res.downloadsDir);
+  }
 });
 $('nlAdbConnectBtn').addEventListener('click', async () => {
   const res = await window.axess.connectWirelessAdb($('nlAdbHostInput').value);
@@ -609,18 +842,32 @@ async function loadPhotosTab(force = false) {
     }
   }
   $('nlPhotosList').innerHTML = photosCache.length
-    ? photosCache.map((ph) => `
-      <div class="nl-photo-card">
+    ? photosCache.map((ph, idx) => `
+      <div class="nl-photo-card" draggable="true" data-photo-idx="${idx}" title="Drag out to any app or folder">
         ${ph.thumb ? `<img class="nl-photo-thumb" src="${ph.thumb}" alt="${escapeHtml(ph.name)}" />` : `<div class="nl-photo-thumb"></div>`}
         <div class="nl-photo-meta">
           <span class="nl-photo-name" title="${escapeHtml(ph.name)}">${escapeHtml(ph.name)}</span>
           <button class="nl-pill" style="padding:2px 8px;font-size:10px" data-nl-bk="${escapeHtml(ph.remotePath)}">Save</button>
         </div>
       </div>`).join('')
-    : `<div class="nl-sub">No photos</div>`;
+    : `<div class="nl-sub">No recent photos</div>`;
 }
 
 $('nlLoadPhotosBtn').addEventListener('click', () => loadPhotosTab(true));
+$('nlPhotosList').addEventListener('pointerenter', (e) => {
+  const card = e.target.closest('.nl-photo-card');
+  if (!card) return;
+  const ph = photosCache[Number(card.dataset.photoIdx)];
+  if (ph) window.axess.preparePhonePhoto(ph.remotePath, ph.thumb || '', ph.name || '');
+}, true);
+$('nlPhotosList').addEventListener('dragstart', (e) => {
+  const card = e.target.closest('.nl-photo-card');
+  if (!card) return;
+  const ph = photosCache[Number(card.dataset.photoIdx)];
+  if (!ph) return;
+  e.preventDefault();
+  window.axess.startDragPhonePhoto(ph.remotePath, ph.thumb || '', ph.name || '');
+});
 $('nlPhotosList').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-nl-bk]');
   if (!btn) return;
@@ -729,13 +976,32 @@ $('nlDoctorBtn').addEventListener('click', async () => {
 });
 
 // ---------------- SETTINGS ----------------
-$('saveSettingsBtn').addEventListener('click', async () => {
-  state.settings = await window.axess.updateSettings({
-    autoStart: $('setAutoStart').checked,
-    everythingCliPath: $('setEsPath').value.trim(),
-    webSearchUrl: $('setWebUrl').value.trim() || 'https://www.google.com/search?q=',
-  });
-  window.axess.notify('axess', 'Settings saved');
+const SEARCH_ENGINE_URLS = {
+  bing: 'https://www.bing.com/search?q=',
+  google: 'https://www.google.com/search?q=',
+  duckduckgo: 'https://duckduckgo.com/?q=',
+};
+
+$('setAxTheme').addEventListener('change', async () => {
+  const chosenTheme = $('setAxTheme').value;
+  applyAxTheme(chosenTheme);
+  state.settings = await window.axess.updateSettings({ axTheme: chosenTheme });
+});
+
+$('setSearchEngine').addEventListener('change', async () => {
+  const engine = $('setSearchEngine').value;
+  const webSearchUrl = SEARCH_ENGINE_URLS[engine] || SEARCH_ENGINE_URLS.bing;
+  state.settings = await window.axess.updateSettings({ searchEngine: engine, webSearchUrl });
+});
+
+$('chooseMusicDirBtn').addEventListener('click', async () => {
+  const res = await window.axess.chooseMusicDir();
+  if (res && res.ok) {
+    state.settings.musicDir = res.musicDir;
+    $('setMusicDirText').textContent = res.musicDir;
+    setLocalTracks(res.tracks || [], true);
+    window.axess.notify('axess Music', `${(res.tracks || []).length} track(s) loaded`);
+  }
 });
 
 // ---------------- BOOTSTRAP ----------------
@@ -747,9 +1013,14 @@ $('saveSettingsBtn').addEventListener('click', async () => {
   state.settings = initData.settings || {};
   state.pomodoro = initData.pomodoro || state.pomodoro;
 
-  $('setAutoStart').checked = !!state.settings.autoStart;
-  $('setEsPath').value = state.settings.everythingCliPath || '';
-  $('setWebUrl').value = state.settings.webSearchUrl || '';
+  applyAxTheme(state.settings.axTheme || 'graphite');
+  $('setSearchEngine').value = state.settings.searchEngine || 'bing';
+  $('setMusicDirText').textContent = state.settings.musicDir || 'No folder selected (uses system media)';
+
+  if (state.settings.musicDir) {
+    const mRes = await window.axess.listMusicTracks(state.settings.musicDir);
+    if (mRes && mRes.ok) setLocalTracks(mRes.tracks || [], false);
+  }
 
   renderSystem(initData.system);
   renderMedia(initData.media);

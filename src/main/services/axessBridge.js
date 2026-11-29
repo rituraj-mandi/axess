@@ -40,7 +40,7 @@ function resolveScrcpyBin() {
 }
 
 class AxessBridge {
-  constructor(dataDir = path.join(os.tmpdir(), 'axess-bridge')) {
+  constructor(dataDir = path.join(os.tmpdir(), 'axess-bridge'), customDownloadsDir = '') {
     this.dataDir = path.join(dataDir, 'axess-data');
     const legacyDir = path.join(dataDir, 'nectarlink-data');
     try {
@@ -48,7 +48,8 @@ class AxessBridge {
         fs.cpSync(legacyDir, this.dataDir, { recursive: true });
       }
     } catch {}
-    this.downloadsDir = path.join(os.homedir(), 'Downloads', 'axess-received');
+    const cleanedDl = String(customDownloadsDir || '').trim();
+    this.downloadsDir = cleanedDl || path.join(os.homedir(), 'Downloads', 'axess-received');
     this.cliBin = resolveCoreBin();
     this.notifications = [];
     this.calls = [];
@@ -344,6 +345,7 @@ class AxessBridge {
     const mobileActive = !this.offline && (hasOnlinePaired || this.adbDevices.length > 0);
     return {
       cliReady: !!this.cliBin,
+      downloadsDir: this.downloadsDir,
       connected,
       offline: this.offline,
       mobileActive,
@@ -359,6 +361,21 @@ class AxessBridge {
       contacts: this.contacts,
       timeline: this.timeline,
     };
+  }
+
+  setDownloadsDir(dir) {
+    const cleaned = String(dir || '').trim();
+    this.downloadsDir = cleaned || path.join(os.homedir(), 'Downloads', 'axess-received');
+    fs.mkdirSync(this.downloadsDir, { recursive: true });
+    if (this._runProc) {
+      try { this._runProc.kill(); } catch {}
+      this._runProc = null;
+      if (this.pairedDevices.length > 0 && !this.offline) {
+        this._ensureRunDaemon();
+      }
+    }
+    this._emit();
+    return this.downloadsDir;
   }
 
   setOffline(offline) {
@@ -785,14 +802,17 @@ class AxessBridge {
   async listPhotos() {
     if (this.offline) return { ok: false, photos: [], error: 'You are offline. Click Reconnect to go online.' };
     if (this.pairedDevices[0]?.id === 'paired') await this.refreshDevices();
+    const sortAndLimitRecent = (list) => [...list]
+      .sort((a, b) => Number(b.mtime || b.date || b.timestamp || 0) - Number(a.mtime || a.date || a.timestamp || 0))
+      .slice(0, 12);
     const devId = this.pairedDevices[0]?.id;
     if (devId && devId !== 'paired') {
-      const fast = await this._sendWatchCmd({ cmd: 'photosList', device: devId, limit: 24 }, 12000);
+      const fast = await this._sendWatchCmd({ cmd: 'photosList', device: devId, limit: 12 }, 12000);
       if (fast && fast.ok && Array.isArray(fast.photos)) {
-        return { ok: true, photos: fast.photos };
+        return { ok: true, photos: sortAndLimitRecent(fast.photos) };
       }
       if (!fast && this.cliBin) {
-        const cliRes = await this._execCli(['photos', devId, 'list', '--limit', '20'], 8000, true);
+        const cliRes = await this._execCli(['photos', devId, 'list', '--limit', '12'], 8000, true);
         if (cliRes.ok && cliRes.stdout.trim()) {
           const photos = cliRes.stdout
             .split(/\r?\n/)
@@ -804,16 +824,62 @@ class AxessBridge {
               const name = parts.slice(1).join(' ') || id;
               return { name, remotePath: id, thumb: '', viaCli: true };
             });
-          if (photos.length) return { ok: true, photos };
+          if (photos.length) return { ok: true, photos: sortAndLimitRecent(photos) };
         }
       }
     }
     if (!this.adbDevices.length) return { ok: false, photos: [], error: 'Allow Photos permission on phone or connect USB/ADB.' };
     const res = await this._execAdb(['shell', 'ls', '-1t', '/sdcard/DCIM/Camera'], 3000);
     if (!res.ok) return { ok: false, photos: [], error: res.error };
-    const photos = res.stdout.split(/\r?\n/).map((f) => f.trim()).filter((f) => /\.(jpe?g|png|webp|mp4)$/i.test(f)).slice(0, 20)
+    const photos = res.stdout.split(/\r?\n/).map((f) => f.trim()).filter((f) => /\.(jpe?g|png|webp|mp4)$/i.test(f)).slice(0, 12)
       .map((name) => ({ name, remotePath: `/sdcard/DCIM/Camera/${name}`, thumb: '' }));
     return { ok: true, photos };
+  }
+
+  _photoCacheFile(remotePath, name = '') {
+    const cacheDir = path.join(this.dataDir, 'photo-drag-cache');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const rawName = path.basename(name || remotePath || `photo-${Date.now()}.jpg`).replace(/[<>:"/\\|?*]/g, '_');
+    const finalName = /\.(jpe?g|png|webp|gif|mp4)$/i.test(rawName) ? rawName : `${rawName}.jpg`;
+    return path.join(cacheDir, finalName);
+  }
+
+  getStagedPhotoPath(remotePath, thumb = '', name = '') {
+    const dest = this._photoCacheFile(remotePath, name);
+    if (fs.existsSync(dest) && fs.statSync(dest).size > 0) return dest;
+    if (thumb && typeof thumb === 'string' && thumb.startsWith('data:image/')) {
+      try {
+        const b64 = thumb.split(',')[1] || '';
+        if (b64) {
+          fs.writeFileSync(dest, Buffer.from(b64, 'base64'));
+          return dest;
+        }
+      } catch {
+        // Ignore thumb staging error
+      }
+    }
+    return fs.existsSync(dest) ? dest : null;
+  }
+
+  async downloadPhotoToCache(remotePath, thumb = '', name = '') {
+    const staged = this.getStagedPhotoPath(remotePath, thumb, name);
+    const dest = this._photoCacheFile(remotePath, name);
+    if (this.offline) return staged;
+    try {
+      if (this.adbDevices.length && String(remotePath).startsWith('/')) {
+        await this._execAdb(['pull', remotePath, dest], 10000);
+        if (fs.existsSync(dest) && fs.statSync(dest).size > 0) return dest;
+      }
+      const devId = this.pairedDevices[0]?.id;
+      if (devId && devId !== 'paired') {
+        const clean = String(remotePath || '').replace(/^\/+/, '');
+        const fast = await this._sendWatchCmd({ cmd: 'storageGet', device: devId, remote: clean, dest }, 15000);
+        if (fast && fast.ok && fs.existsSync(dest)) return dest;
+      }
+    } catch {
+      // Fallback to cached thumb file
+    }
+    return fs.existsSync(dest) ? dest : staged;
   }
 
   async backupPhoto(remotePath) {

@@ -22,9 +22,11 @@ const ClipboardService = require('./services/clipboardService');
 const LauncherService = require('./services/launcherService');
 const AxessBridge = require('./services/axessBridge');
 
-const COLLAPSED_W = 68;
-const COLLAPSED_H = 250;
-const EXPANDED_W = 420;
+const COLLAPSED_W = 54;
+const COLLAPSED_H = 206;
+const MEDIA_W = 68;
+const MEDIA_H = 248;
+const EXPANDED_W = 294;
 const EXPANDED_H = 540;
 const PHONE_W = 450;
 const PHONE_H = 580;
@@ -43,6 +45,9 @@ let isExpanded = false;
 let isPinned = false;
 let expandMode = 'axess';
 let reminderTimer = null;
+let activeDialogs = 0;
+let closedView = 'sys';
+let expandGuardUntil = 0;
 
 // 16x16 crisp teal/indigo SVG icon for System Tray
 const TRAY_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
@@ -56,10 +61,14 @@ function getBoundsForState(expanded, mode = expandMode) {
   const wa = display.workArea;
   const dockYPercent = store.get('settings').dockYPercent ?? 48;
 
-  const targetW = mode === 'phone' ? PHONE_W : EXPANDED_W;
-  const targetH = mode === 'phone' ? PHONE_H : EXPANDED_H;
-  const w = expanded ? targetW : COLLAPSED_W;
-  const h = expanded ? Math.min(targetH, wa.height - 24) : COLLAPSED_H;
+  const targetW = expanded
+    ? (mode === 'phone' ? PHONE_W : EXPANDED_W)
+    : (closedView === 'media' ? MEDIA_W : COLLAPSED_W);
+  const targetH = expanded
+    ? Math.min(mode === 'phone' ? PHONE_H : EXPANDED_H, wa.height - 24)
+    : (closedView === 'media' ? MEDIA_H : COLLAPSED_H);
+  const w = targetW;
+  const h = targetH;
 
   const centerY = wa.y + Math.round((wa.height * dockYPercent) / 100);
   let y = Math.round(centerY - h / 2);
@@ -69,18 +78,59 @@ function getBoundsForState(expanded, mode = expandMode) {
   return { x, y, width: w, height: h };
 }
 
+let expandAnimTimer = null;
+
+function getAppIcon() {
+  const candidates = [
+    path.join(__dirname, '../renderer/assets/ax-app-icon.png'),
+    path.join(__dirname, '../renderer/assets/ax-logo-4k.png'),
+    path.join(__dirname, '../../build/icon.png'),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      const img = nativeImage.createFromPath(p);
+      if (!img.isEmpty()) return img;
+    }
+  }
+  return nativeImage.createFromDataURL(
+    `data:image/svg+xml;base64,${Buffer.from(TRAY_ICON_SVG).toString('base64')}`
+  );
+}
+
+function animateBounds(target) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (expandAnimTimer) {
+    clearInterval(expandAnimTimer);
+    expandAnimTimer = null;
+  }
+  const start = mainWindow.getBounds();
+  if (
+    start.x === target.x &&
+    start.y === target.y &&
+    start.width === target.width &&
+    start.height === target.height
+  ) {
+    return;
+  }
+  // Single atomic HWND bounds resize avoids Windows DWM/swapchain jitter while CSS drives 60fps GPU slide/fade.
+  mainWindow.setBounds(target, false);
+}
+
 function setExpanded(expanded, pin = false, mode = expandMode) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   isExpanded = expanded;
-  isPinned = expanded ? pin : false;
+  isPinned = expanded ? !!pin : false;
   if (expanded && mode) expandMode = mode;
+  if (!expanded) closedView = 'sys';
   const bounds = getBoundsForState(expanded, expandMode);
-  mainWindow.setBounds(bounds, true);
+  animateBounds(bounds);
+  mainWindow.setAlwaysOnTop(true, 'screen-saver');
   if (expanded) {
-    mainWindow.setFocusable(true);
+    expandGuardUntil = Date.now() + 450;
+    app.focus({ steal: true });
     mainWindow.focus();
-  } else {
-    mainWindow.setFocusable(false);
+  } else if (mainWindow.isFocused()) {
+    mainWindow.blur();
   }
   mainWindow.webContents.send('island:expandState', { expanded: isExpanded, pinned: isPinned, mode: expandMode });
 }
@@ -115,13 +165,14 @@ function createWindow() {
   const bounds = getBoundsForState(false);
   mainWindow = new BrowserWindow({
     ...bounds,
+    title: '',
     frame: false,
     transparent: true,
+    backgroundColor: '#00000000',
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
     hasShadow: false,
-    focusable: false,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -139,9 +190,21 @@ function createWindow() {
   });
 
   mainWindow.on('blur', () => {
-    if (isExpanded && !isPinned) {
-      setExpanded(false, false);
-    }
+    if (!isExpanded || expandMode === 'phone' || isPinned || activeDialogs > 0 || Date.now() < expandGuardUntil) return;
+    setTimeout(() => {
+      if (
+        mainWindow &&
+        !mainWindow.isDestroyed() &&
+        !mainWindow.isFocused() &&
+        isExpanded &&
+        expandMode !== 'phone' &&
+        !isPinned &&
+        activeDialogs === 0 &&
+        Date.now() >= expandGuardUntil
+      ) {
+        setExpanded(false, false);
+      }
+    }, 60);
   });
 }
 
@@ -157,6 +220,7 @@ function createSearchWindow() {
     y,
     width: w,
     height: h,
+    title: '',
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -201,6 +265,7 @@ function openMirrorWindow(initInfo = {}) {
     alwaysOnTop: false,
     skipTaskbar: false,
     autoHideMenuBar: true,
+    icon: getAppIcon(),
     backgroundColor: '#0f172a',
     show: false,
     webPreferences: {
@@ -242,6 +307,7 @@ function toggleSearchWindow(forceOpen = null) {
     });
     searchWindow.show();
     searchWindow.focus();
+    searchWindow.webContents.send('settings:theme', store.get('settings').axTheme || 'graphite');
     searchWindow.webContents.send('island:openSearch');
   } else {
     searchWindow.hide();
@@ -249,14 +315,11 @@ function toggleSearchWindow(forceOpen = null) {
 }
 
 function createTray() {
-  const icon = nativeImage.createFromDataURL(
-    `data:image/svg+xml;base64,${Buffer.from(TRAY_ICON_SVG).toString('base64')}`
-  );
+  const icon = getAppIcon();
   tray = new Tray(icon.resize({ width: 16, height: 16 }));
-  tray.setToolTip('axess — Right-side Dynamic Island');
+  tray.setToolTip('Axess — Right-side Dynamic Island');
 
   const rebuildMenu = () => {
-    const autoStart = !!store.get('settings').autoStart;
     const menu = Menu.buildFromTemplate([
       {
         label: 'Open axess Island',
@@ -267,17 +330,6 @@ function createTray() {
         click: () => toggleSearchWindow(true),
       },
       { type: 'separator' },
-      {
-        label: 'Run on System Start',
-        type: 'checkbox',
-        checked: autoStart,
-        click: (item) => {
-          const settings = { ...store.get('settings'), autoStart: item.checked };
-          store.update('settings', settings);
-          applyAutoStart(item.checked);
-          rebuildMenu();
-        },
-      },
       {
         label: 'Refresh Search Index',
         click: () => launcherService.refreshIndex(),
@@ -299,6 +351,14 @@ function registerIpc() {
   ipcMain.handle('window:setExpanded', (_, { expanded, pin, mode }) => {
     setExpanded(expanded, pin, mode || expandMode);
     return { expanded: isExpanded, pinned: isPinned, mode: expandMode };
+  });
+
+  ipcMain.handle('window:setClosedView', (_, view) => {
+    closedView = view === 'media' ? 'media' : 'sys';
+    if (!isExpanded && mainWindow && !mainWindow.isDestroyed()) {
+      animateBounds(getBoundsForState(false));
+    }
+    return closedView;
   });
 
   ipcMain.handle('searchWindow:open', () => {
@@ -340,6 +400,31 @@ function registerIpc() {
   ipcMain.handle('media:control', (_, action) => {
     mediaService.control(action);
     return true;
+  });
+  ipcMain.handle('music:chooseDir', async () => {
+    const cur = store.get('settings').musicDir || app.getPath('music');
+    activeDialogs += 1;
+    let res;
+    try {
+      res = await dialog.showOpenDialog(mainWindow, {
+        title: 'Choose music folder for Axess player',
+        defaultPath: cur,
+        properties: ['openDirectory'],
+      });
+    } finally {
+      activeDialogs = Math.max(0, activeDialogs - 1);
+    }
+    if (res.canceled || !res.filePaths.length) return { ok: false };
+    const chosen = res.filePaths[0];
+    const next = { ...store.get('settings'), musicDir: chosen };
+    store.update('settings', next);
+    const tracks = mediaService.listLocalTracks(chosen);
+    return { ok: true, musicDir: chosen, tracks };
+  });
+  ipcMain.handle('music:listTracks', (_, dir) => {
+    const targetDir = dir || store.get('settings').musicDir || '';
+    const tracks = mediaService.listLocalTracks(targetDir);
+    return { ok: true, musicDir: targetDir, tracks };
   });
 
   ipcMain.handle('clipboard:copy', (_, id) => clipboardService.copyItem(id));
@@ -422,7 +507,13 @@ function registerIpc() {
   ipcMain.handle('phone:disconnect', () => axessBridge.disconnect());
   ipcMain.handle('phone:action', async (_, { name, payload }) => {
     if (name === 'sendFiles') {
-      const res = await dialog.showOpenDialog(mainWindow, { properties: ['openFile', 'multiSelections'] });
+      activeDialogs += 1;
+      let res;
+      try {
+        res = await dialog.showOpenDialog(mainWindow, { properties: ['openFile', 'multiSelections'] });
+      } finally {
+        activeDialogs = Math.max(0, activeDialogs - 1);
+      }
       if (res.canceled || !res.filePaths.length) return { ok: false };
       return axessBridge.sendFiles(res.filePaths);
     }
@@ -436,10 +527,50 @@ function registerIpc() {
   ipcMain.handle('phone:listContacts', (_, query) => axessBridge.listContacts(query));
   ipcMain.handle('phone:listPhotos', () => axessBridge.listPhotos());
   ipcMain.handle('phone:backupPhoto', (_, remotePath) => axessBridge.backupPhoto(remotePath));
+  ipcMain.handle('phone:preparePhoto', (_, { remotePath, thumb, name }) => axessBridge.downloadPhotoToCache(remotePath, thumb, name));
+  ipcMain.on('phone:dragPhoto', async (event, { remotePath, thumb, name }) => {
+    const filePath = axessBridge.getStagedPhotoPath(remotePath, thumb, name);
+    if (!filePath || !fs.existsSync(filePath)) return;
+    try {
+      const img = nativeImage.createFromPath(filePath);
+      const icon = !img.isEmpty() ? img.resize({ width: 64, height: 64 }) : await app.getFileIcon(filePath, { size: 'normal' });
+      event.sender.startDrag({ file: filePath, icon });
+    } catch {
+      const fallbackIcon = nativeImage.createFromDataURL(
+        `data:image/svg+xml;base64,${Buffer.from(TRAY_ICON_SVG).toString('base64')}`
+      );
+      event.sender.startDrag({ file: filePath, icon: fallbackIcon });
+    }
+  });
+  ipcMain.handle('phone:chooseDownloadsDir', async () => {
+    activeDialogs += 1;
+    let res;
+    try {
+      res = await dialog.showOpenDialog(mainWindow, {
+        title: 'Choose download folder for phone files',
+        defaultPath: axessBridge.downloadsDir,
+        properties: ['openDirectory', 'createDirectory'],
+      });
+    } finally {
+      activeDialogs = Math.max(0, activeDialogs - 1);
+    }
+    if (res.canceled || !res.filePaths.length) return { ok: false };
+    const chosen = res.filePaths[0];
+    const next = { ...store.get('settings'), downloadsDir: chosen };
+    store.update('settings', next);
+    axessBridge.setDownloadsDir(chosen);
+    return { ok: true, downloadsDir: chosen, state: axessBridge.getState() };
+  });
   ipcMain.handle('phone:listFiles', (_, remotePath) => axessBridge.listFiles(remotePath));
   ipcMain.handle('phone:downloadFile', (_, remotePath) => axessBridge.downloadFile(remotePath));
   ipcMain.handle('phone:uploadFile', async (_, remoteDir) => {
-    const res = await dialog.showOpenDialog(mainWindow, { properties: ['openFile', 'multiSelections'] });
+    activeDialogs += 1;
+    let res;
+    try {
+      res = await dialog.showOpenDialog(mainWindow, { properties: ['openFile', 'multiSelections'] });
+    } finally {
+      activeDialogs = Math.max(0, activeDialogs - 1);
+    }
     if (res.canceled || !res.filePaths.length) return { ok: false };
     let last = { ok: false };
     for (const f of res.filePaths) {
@@ -451,10 +582,13 @@ function registerIpc() {
   ipcMain.handle('phone:tapScreen', (_, { x, y }) => axessBridge.tapScreen(x, y));
 
   ipcMain.handle('settings:update', (_, partial) => {
-    const next = { ...store.get('settings'), ...partial };
+    const next = { ...store.get('settings'), ...partial, autoStart: true };
     store.update('settings', next);
-    if ('autoStart' in partial) applyAutoStart(!!partial.autoStart);
+    applyAutoStart(true);
     if ('everythingCliPath' in partial) launcherService.esPath = launcherService._findEverythingCli();
+    if ('axTheme' in partial && searchWindow && !searchWindow.isDestroyed()) {
+      searchWindow.webContents.send('settings:theme', next.axTheme || 'graphite');
+    }
     return next;
   });
 }
@@ -492,13 +626,14 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     app.setAppUserModelId('com.axess.dynamicisland');
     store = new Store(app.getPath('userData'));
-    applyAutoStart(!!store.get('settings').autoStart);
+    store.update('settings', { ...store.get('settings'), autoStart: true });
+    applyAutoStart(true);
 
     systemMonitor = new SystemMonitor();
     mediaService = new MediaService();
     clipboardService = new ClipboardService(store);
     launcherService = new LauncherService(store);
-    axessBridge = new AxessBridge(app.getPath('userData'));
+    axessBridge = new AxessBridge(app.getPath('userData'), store.get('settings').downloadsDir || '');
 
     registerIpc();
     createWindow();

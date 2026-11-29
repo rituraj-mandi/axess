@@ -8,7 +8,11 @@ const DEFAULT_STATE = {
     dockYPercent: 48,
     hotkey: 'Alt+Space',
     everythingCliPath: '',
-    webSearchUrl: 'https://www.google.com/search?q=',
+    searchEngine: 'bing',
+    webSearchUrl: 'https://www.bing.com/search?q=',
+    axTheme: 'graphite',
+    downloadsDir: '',
+    musicDir: '',
   },
   todos: [],
   clipboard: [],
@@ -31,10 +35,15 @@ class Store {
     try {
       if (fs.existsSync(this.filePath)) {
         const raw = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+        const mergedSettings = { ...DEFAULT_STATE.settings, ...(raw.settings || {}) };
+        if (!raw.settings?.searchEngine) {
+          mergedSettings.searchEngine = 'bing';
+          mergedSettings.webSearchUrl = DEFAULT_STATE.settings.webSearchUrl;
+        }
         return {
           ...DEFAULT_STATE,
           ...raw,
-          settings: { ...DEFAULT_STATE.settings, ...(raw.settings || {}) },
+          settings: mergedSettings,
           pomodoro: { ...DEFAULT_STATE.pomodoro, ...(raw.pomodoro || {}) },
         };
       }
