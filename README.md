@@ -2,6 +2,8 @@
 
 A right-side Windows Dynamic Island unifying **Flow.Launcher + Everything**, **WindyLand** productivity utilities, and **Axess Phone** integration (based on **NectarLink 1.5**) in a single Electron desktop app.
 
+![Axess Preview](docs/ss.png)
+
 ## Credits & Original Work
 
 Axess builds upon and combines ideas, architecture, and companion functionality from the following open-source projects:
